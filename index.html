@@ -2,44 +2,102 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>전남학생교육수당 가맹점 뷰어 (목포·나주)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="교육수당 가맹점" />
+  <title>전남학생교육수당 가맹점 지도 (목포·나주)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
-      font-family: "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
-      display: flex;
-      flex-direction: column;
+      padding: 0;
       height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
       background: #f3f4f6;
       color: #111827;
     }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 헤더 & 필터 */
     header {
       background: #ffffff;
       border-bottom: 1px solid #e5e7eb;
-      padding: 10px 14px;
+      padding: 8px 12px;
+      padding-top: max(8px, env(safe-area-inset-top));
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 260px;
+      min-width: 0;
     }
     header h1 {
       font-size: 15px;
-      margin: 0 8px 0 0;
+      margin: 0 6px 0 0;
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 140px;
+    }
+    .search-wrap input[type="text"] {
+      width: 100%;
+      padding-right: 30px;
+    }
+    .clear-search-btn {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #6b7280;
+      font-size: 15px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    .clear-search-btn.visible {
+      display: inline-flex;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     select, input[type="text"], button {
-      height: 34px;
+      height: 36px;
       padding: 0 10px;
       border: 1px solid #d1d5db;
-      border-radius: 6px;
+      border-radius: 8px;
       font-size: 13px;
       background: #fff;
+      color: #111827;
     }
-    input[type="text"] {
-      min-width: 190px;
+    select {
+      max-width: 190px;
     }
     button {
       cursor: pointer;
@@ -47,12 +105,19 @@
       color: #fff;
       border-color: #2563eb;
       font-weight: 600;
+      white-space: nowrap;
     }
     button.secondary {
       background: #f9fafb;
       color: #111827;
       border-color: #d1d5db;
       font-weight: 500;
+    }
+    button.active-pill {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #93c5fd;
+      font-weight: 600;
     }
     button.danger {
       background: #dc2626;
@@ -63,31 +128,76 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+    .icon-btn {
+      width: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 관리 도구 패널 (접기/펼치기) */
+    .tools-panel {
+      display: none;
+      background: #f8fafc;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 12px;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      z-index: 999;
+      flex-shrink: 0;
+    }
+    .tools-panel.open {
+      display: flex;
+    }
     .file-btn {
       display: inline-flex;
       align-items: center;
       height: 34px;
       padding: 0 10px;
       border: 1px solid #d1d5db;
-      border-radius: 6px;
+      border-radius: 8px;
       cursor: pointer;
       font-size: 12px;
-      background: #f9fafb;
+      background: #ffffff;
       color: #111827;
+      white-space: nowrap;
     }
+    .tools-panel button {
+      height: 34px;
+      font-size: 12px;
+    }
+    .cache-info {
+      font-size: 12px;
+      color: #4b5563;
+      margin-left: auto;
+    }
+
+    /* 상태바 */
     .status-bar {
       background: #eff6ff;
       border-bottom: 1px solid #dbeafe;
-      padding: 6px 14px;
+      padding: 5px 12px;
       font-size: 12px;
       color: #1e3a8a;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 998;
     }
+    #statusText {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 메인 영역 */
     .main {
+      position: relative;
       display: flex;
       flex: 1;
       min-height: 0;
@@ -95,29 +205,67 @@
     #map {
       flex: 1;
       height: 100%;
+      width: 100%;
+      z-index: 1;
     }
+
+    /* 우측 사이드바 (데스크톱) / 바텀시트 (모바일) */
     .sidebar {
       width: 360px;
-      max-width: 45vw;
+      max-width: 42vw;
       background: #ffffff;
       border-left: 1px solid #e5e7eb;
       display: flex;
       flex-direction: column;
+      z-index: 900;
+    }
+    .sheet-handle {
+      display: none;
+      justify-content: center;
+      padding: 8px 0 2px;
+      cursor: pointer;
+    }
+    .sheet-handle::before {
+      content: "";
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: #d1d5db;
     }
     .sidebar-header {
-      padding: 10px 12px;
+      padding: 10px 14px;
       border-bottom: 1px solid #e5e7eb;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .sidebar-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .close-sheet-btn {
+      display: none;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 15px;
+      align-items: center;
+      justify-content: center;
     }
     .store-list {
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       flex: 1;
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .store-item {
-      padding: 10px 12px;
+      padding: 11px 14px;
       border-bottom: 1px solid #f3f4f6;
       cursor: pointer;
     }
@@ -127,80 +275,313 @@
     .store-item.active {
       background: #eff6ff;
     }
+    .store-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
     .store-name {
       font-weight: 700;
-      font-size: 13px;
-      margin-bottom: 3px;
+      font-size: 14px;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+    .store-dist {
+      font-size: 12px;
+      font-weight: 700;
+      color: #2563eb;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .store-meta {
       font-size: 11px;
       color: #4b5563;
-      margin-bottom: 2px;
+      margin-bottom: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
     }
     .store-addr {
       font-size: 12px;
       color: #374151;
+      line-height: 1.35;
     }
     .badge {
       display: inline-block;
-      padding: 1px 6px;
+      padding: 2px 6px;
       border-radius: 4px;
       background: #e5e7eb;
       color: #1f2937;
       font-size: 11px;
-      margin-right: 4px;
     }
-    .badge.mapped {
-      background: #dcfce7;
-      color: #166534;
+    .badge.region-mp { background: #dbeafe; color: #1e40af; }
+    .badge.region-nj { background: #d1fae5; color: #065f46; }
+    .badge.unmapped { background: #fee2e2; color: #991b1b; }
+
+    /* 지도 위 플로팅 버튼 (GPS & 모바일 목록 토글) */
+    .map-fab-gps {
+      position: absolute;
+      right: 14px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 800;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      padding: 0;
+      background: #ffffff;
+      color: #1f2937;
+      border: 1px solid #d1d5db;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
     }
-    .badge.unmapped {
-      background: #fee2e2;
-      color: #991b1b;
+    .map-fab-gps.active {
+      color: #2563eb;
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+    .map-fab-gps.loading {
+      animation: pulseGps 1s infinite;
+    }
+    @keyframes pulseGps {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .map-fab-list {
+      display: none;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 800;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: #111827;
+      color: #ffffff;
+      border: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      font-size: 14px;
+      font-weight: 700;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 바텀시트 배경 딤 (모바일) */
+    .sheet-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.32);
+      z-index: 850;
+    }
+    .sheet-backdrop.open {
+      display: block;
+    }
+
+    /* 마커 팝업 길찾기 버튼 */
+    .popup-box {
+      min-width: 210px;
+      max-width: 260px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 3px;
+      line-height: 1.3;
+    }
+    .popup-meta {
+      font-size: 12px;
+      color: #4b5563;
+      margin-bottom: 4px;
+    }
+    .popup-addr {
+      font-size: 12px;
+      color: #374151;
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+    .popup-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .nav-btn {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .nav-btn.kakao {
+      background: #fee500;
+      color: #191919 !important;
+    }
+    .nav-btn.naver {
+      background: #03c75a;
+      color: #ffffff !important;
+    }
+
+    /* 데스크톱에서는 GPS 버튼이 사이드바 왼쪽 지도 위에 위치하도록 */
+    @media (min-width: 769px) {
+      .map-fab-gps {
+        right: calc(min(360px, 42vw) + 14px);
+      }
+    }
+
+    /* 모바일 (아이폰 세로 화면 등 <= 768px) */
+    @media (max-width: 768px) {
+      header {
+        padding: 8px 10px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        gap: 6px;
+      }
+      header h1 {
+        display: none;
+      }
+      .header-top {
+        flex: 1 1 100%;
+      }
+      .filter-row {
+        width: 100%;
+        flex-wrap: nowrap;
+      }
+      .filter-row select {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+      }
+      /* iOS Safari 입력 시 자동 확대 방지 (16px 이상) */
+      select, input[type="text"] {
+        font-size: 16px;
+        height: 38px;
+      }
+      button, .icon-btn {
+        height: 38px;
+      }
+      .icon-btn {
+        width: 38px;
+      }
+      .status-bar {
+        padding: 4px 10px;
+        font-size: 11px;
+      }
+      .map-fab-list {
+        display: inline-flex;
+      }
+      .sheet-handle {
+        display: flex;
+      }
+      .close-sheet-btn {
+        display: inline-flex;
+      }
+      .sidebar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 74dvh;
+        border-left: none;
+        border-top: 1px solid #e5e7eb;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.22);
+        transform: translateY(105%);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .sidebar.open {
+        transform: translateY(0);
+      }
+      .cache-info {
+        width: 100%;
+        margin-left: 0;
+      }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>가맹점 지도 뷰어</h1>
+    <div class="header-top">
+      <h1>가맹점 지도</h1>
+      <div class="search-wrap">
+        <input type="text" id="searchInput" placeholder="상호명·주소·업종 검색..." autocomplete="off" />
+        <button id="clearSearchBtn" class="clear-search-btn" type="button" aria-label="검색어 지우기">✕</button>
+      </div>
+      <button id="resetBtn" class="secondary" type="button" title="필터 초기화">초기화</button>
+      <button id="toolsToggleBtn" class="secondary icon-btn" type="button" title="CSV·캐시 관리" aria-label="관리 도구">⚙</button>
+    </div>
 
-    <select id="regionFilter" title="지역 선택">
-      <option value="ALL">전체 지역</option>
-    </select>
+    <div class="filter-row">
+      <select id="regionFilter" aria-label="지역 선택">
+        <option value="ALL">전체 지역</option>
+      </select>
+      <select id="categoryFilter" aria-label="업종 선택">
+        <option value="ALL">전체 업종</option>
+      </select>
+      <button id="sortDistBtn" class="secondary" type="button" style="display:none;" title="내 위치에서 가까운 순으로 정렬">가까운순</button>
+    </div>
+  </header>
 
-    <select id="categoryFilter" title="업종 선택">
-      <option value="ALL">전체 업종</option>
-    </select>
-
-    <input type="text" id="searchInput" placeholder="상호명 또는 주소 검색..." />
-
-    <button id="resetBtn" class="secondary" type="button">초기화</button>
-    <button id="geocodeFilteredBtn" type="button">미변환 항목 조회</button>
-    <button id="geocodeAllBtn" class="secondary" type="button">전체 미변환 조회</button>
+  <div id="toolsPanel" class="tools-panel">
+    <button id="geocodeFilteredBtn" type="button">미변환 조회</button>
+    <button id="geocodeAllBtn" class="secondary" type="button">전체 미변환</button>
     <button id="stopGeocodeBtn" class="danger" type="button" style="display:none;">변환 중지</button>
-
     <label class="file-btn">
       CSV 선택
       <input type="file" id="csvFileInput" accept=".csv" style="display:none;" />
     </label>
-    <button id="exportCacheBtn" class="secondary" type="button" title="현재 좌표 캐시를 JSON 파일로 저장">캐시 저장</button>
-    <label class="file-btn" title="저장된 geocode_cache.json 불러오기">
+    <button id="exportCacheBtn" class="secondary" type="button">캐시 저장</button>
+    <label class="file-btn">
       캐시 불러오기
       <input type="file" id="cacheFileInput" accept=".json" style="display:none;" />
     </label>
-  </header>
+    <span id="cacheText" class="cache-info">좌표 캐시: 0건</span>
+  </div>
 
   <div class="status-bar">
-    <span id="statusText">CSV 데이터를 불러오는 중...</span>
-    <span id="cacheText">좌표 캐시: 0건</span>
+    <span id="statusText">가맹점 데이터를 불러오는 중...</span>
   </div>
 
   <div class="main">
     <div id="map"></div>
-    <aside class="sidebar">
+
+    <!-- 플로팅 버튼: 내 위치 GPS -->
+    <button id="gpsBtn" class="map-fab-gps" type="button" title="내 위치로 이동" aria-label="내 위치로 이동">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.5"></circle>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+        <circle cx="12" cy="12" r="8" stroke-opacity="0.35"></circle>
+      </svg>
+    </button>
+
+    <!-- 모바일 플로팅 버튼: 목록 토글 -->
+    <button id="toggleListBtn" class="map-fab-list" type="button">
+      <span>☰ 목록 보기</span>
+      <span id="fabListCount">(0)</span>
+    </button>
+
+    <div id="sheetBackdrop" class="sheet-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div id="sheetHandle" class="sheet-handle" title="닫기"></div>
       <div class="sidebar-header">
         <span>가맹점 목록</span>
-        <span id="listCount">0건</span>
+        <div class="sidebar-header-right">
+          <span id="listCount">0건</span>
+          <button id="closeSheetBtn" class="secondary close-sheet-btn" type="button" aria-label="목록 닫기">✕</button>
+        </div>
       </div>
       <div id="storeList" class="store-list"></div>
     </aside>
@@ -237,7 +618,12 @@
     let filteredStores = [];
     let storeById = new Map();
 
-    // 사전 캐시(메모리 전용) + 사용자 추가 캐시(localStorage 저장) 분리 관리
+    // GPS 상태
+    let userPos = null; // { lat, lon, accuracy }
+    let sortByDistance = false;
+    let userLocationLayer = null;
+
+    // 사전 캐시(메모리 전용) + 사용자 추가 캐시(localStorage 저장)
     const preloadedCache = (window.PRELOADED_GEOCODE_CACHE && typeof window.PRELOADED_GEOCODE_CACHE === "object")
       ? { ...window.PRELOADED_GEOCODE_CACHE }
       : {};
@@ -249,14 +635,93 @@
     let searchDebounceTimer = null;
 
     // 2,000개 이상 마커 고속 렌더링을 위해 Canvas 렌더러 사용
-    const map = L.map("map", { preferCanvas: true }).setView([34.92, 126.56], 11);
+    const map = L.map("map", {
+      preferCanvas: true,
+      zoomControl: true
+    }).setView([34.92, 126.56], 11);
+
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors"
+      attribution: "&copy; OpenStreetMap"
     }).addTo(map);
 
     const markerLayer = L.layerGroup().addTo(map);
     const markerByIndex = new Map();
+
+    function isMobileView() {
+      return window.matchMedia("(max-width: 768px)").matches;
+    }
+
+    function openSheet() {
+      document.getElementById("sidebar").classList.add("open");
+      document.getElementById("sheetBackdrop").classList.add("open");
+    }
+
+    function closeSheet() {
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("sheetBackdrop").classList.remove("open");
+    }
+
+    // 거리 계산 (Haversine, m 단위)
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+      if (!Number.isFinite(meters)) return "";
+      if (meters < 1000) return `${Math.round(meters)}m`;
+      return `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    // 카카오맵 / 네이버지도 길찾기 URL 생성
+    function buildKakaoRouteUrl(name, lat, lon) {
+      // 카카오 링크 포맷은 콤마(,)로 파라미터를 구분하므로 상호명 내 콤마 치환
+      const safeName = String(name || "목적지").replace(/,/g, " ").trim();
+      return `https://map.kakao.com/link/to/${encodeURIComponent(safeName)},${lat},${lon}`;
+    }
+
+    function buildNaverRouteUrl(name, lat, lon) {
+      const params = new URLSearchParams({
+        menu: "route",
+        ename: String(name || "목적지"),
+        ex: String(lon),
+        ey: String(lat),
+        pathType: "0",
+        showMap: "true"
+      });
+      if (userPos) {
+        params.set("sname", "내 위치");
+        params.set("sx", String(userPos.lon));
+        params.set("sy", String(userPos.lat));
+      }
+      return `https://m.map.naver.com/route.nhn?${params.toString()}`;
+    }
+
+    function buildPopupHtml(s, coord) {
+      const distText = userPos
+        ? ` · ${formatDistance(calcDistanceMeters(userPos.lat, userPos.lon, coord.lat, coord.lon))}`
+        : "";
+      const kakaoUrl = buildKakaoRouteUrl(s.name, coord.lat, coord.lon);
+      const naverUrl = buildNaverRouteUrl(s.name, coord.lat, coord.lon);
+
+      return `
+        <div class="popup-box">
+          <div class="popup-title">${escapeHtml(s.name)}</div>
+          <div class="popup-meta">${escapeHtml(s.region)} | ${escapeHtml(s.category)}${escapeHtml(distText)}</div>
+          <div class="popup-addr">${escapeHtml(s.address)}</div>
+          <div class="popup-actions">
+            <a class="nav-btn kakao" href="${kakaoUrl}" target="_blank" rel="noopener">카카오맵 길찾기</a>
+            <a class="nav-btn naver" href="${naverUrl}" target="_blank" rel="noopener">네이버지도 길찾기</a>
+          </div>
+        </div>
+      `;
+    }
 
     // pregeocode.py 와 동일한 건물/지번 단위 주소 정규화
     function normalizeAddress(addr, region = "") {
@@ -313,7 +778,6 @@
     function loadUserCache() {
       const merged = {};
       try {
-        // v1 캐시 마이그레이션
         const legacy = JSON.parse(localStorage.getItem(LEGACY_CACHE_KEY) || "{}");
         for (const [addr, val] of Object.entries(legacy)) {
           if (val && Number.isFinite(val.lat) && Number.isFinite(val.lon)) {
@@ -332,9 +796,7 @@
     function saveUserCache() {
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(userCache));
-      } catch {
-        // 용량 초과 시 무시
-      }
+      } catch {}
       updateCacheCountText();
     }
 
@@ -344,7 +806,7 @@
         if (v && Number.isFinite(v.lat) && Number.isFinite(v.lon)) validCount++;
       }
       document.getElementById("cacheText").textContent =
-        `좌표 캐시: ${validCount.toLocaleString()}건 (사전 로드 ${Object.keys(preloadedCache).length.toLocaleString()}건)`;
+        `좌표 캐시: ${validCount.toLocaleString()}건`;
     }
 
     function getStoreCoord(store) {
@@ -463,7 +925,7 @@
       regionSelect.innerHTML = `<option value="ALL">전체 지역 (${stores.length.toLocaleString()})</option>` +
         regions.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)} (${regionCounts.get(r).toLocaleString()})</option>`).join("");
 
-      categorySelect.innerHTML = `<option value="ALL">전체 업종 (${categories.length}개)</option>` +
+      categorySelect.innerHTML = `<option value="ALL">전체 업종 (${categories.length})</option>` +
         categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${categoryCounts.get(c).toLocaleString()})</option>`).join("");
     }
 
@@ -484,25 +946,6 @@
         if ((cand.score || 0) < 70 || !cand.location) continue;
         const lat = Number(cand.location.y);
         const lon = Number(cand.location.x);
-        if (Number.isFinite(lat) && Number.isFinite(lon) && isInBounds(lat, lon, region)) {
-          return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
-        }
-      }
-      return null;
-    }
-
-    async function geocodePhoton(query, region) {
-      const latC = region.includes("목포") ? 34.8118 : (region.includes("나주") ? 35.0158 : 34.92);
-      const lonC = region.includes("목포") ? 126.3922 : (region.includes("나주") ? 126.7166 : 126.56);
-      const params = new URLSearchParams({ q: query, lat: String(latC), lon: String(lonC), limit: "5" });
-      const res = await fetch(`https://photon.komoot.io/api/?${params}`);
-      if (!res.ok) return null;
-      const data = await res.json();
-      for (const feat of (data.features || [])) {
-        const coords = feat.geometry?.coordinates;
-        if (!coords || coords.length < 2) continue;
-        const lon = Number(coords[0]);
-        const lat = Number(coords[1]);
         if (Number.isFinite(lat) && Number.isFinite(lon) && isInBounds(lat, lon, region)) {
           return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
         }
@@ -531,7 +974,6 @@
         return { coord: geocodeCache[key], hit: true, usedNominatim: false };
       }
 
-      // 정규화 주소 우선 조회 -> 도로명/동 폴백 -> 원본 주소
       const candidates = [store.normAddress];
       const mRoad = store.normAddress.match(/^(.+?(?:대로|로|길)(?:\d+[가-힣]*번[가-힣]*길)?)\s+\d+/);
       if (mRoad) candidates.push(mRoad[1]);
@@ -541,7 +983,6 @@
       let coord = null;
       let usedNominatim = false;
 
-      // 1차: ArcGIS (한국 도로명·지번 정확도 높음) -> 2차: Nominatim 폴백
       for (const q of uniqueCands) {
         try {
           coord = await geocodeArcGIS(q, store.region);
@@ -565,7 +1006,7 @@
       return { coord, hit: false, usedNominatim };
     }
 
-    function applyFilterAndRender(autoGeocodeCount = 150) {
+    function applyFilterAndRender(autoGeocodeCount = 30, fitBounds = true) {
       const region = document.getElementById("regionFilter").value;
       const category = document.getElementById("categoryFilter").value;
       const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
@@ -580,13 +1021,24 @@
         return true;
       });
 
-      const mappedCount = renderCachedMarkers(true);
+      if (sortByDistance && userPos) {
+        filteredStores.sort((a, b) => {
+          const ca = getStoreCoord(a);
+          const cb = getStoreCoord(b);
+          const da = ca ? calcDistanceMeters(userPos.lat, userPos.lon, ca.lat, ca.lon) : Infinity;
+          const db = cb ? calcDistanceMeters(userPos.lat, userPos.lon, cb.lat, cb.lon) : Infinity;
+          return da - db;
+        });
+      }
+
+      const mappedCount = renderCachedMarkers(fitBounds);
       renderList();
 
       const missingCount = filteredStores.filter(s => !hasCacheEntry(s)).length;
       document.getElementById("statusText").textContent =
-        `전체 ${allStores.length.toLocaleString()}건 중 선택 ${filteredStores.length.toLocaleString()}건 · 지도 표시 ${mappedCount.toLocaleString()}건` +
-        (missingCount > 0 ? ` (미변환 ${missingCount.toLocaleString()}건)` : "");
+        `표시 ${mappedCount.toLocaleString()} / 전체 ${allStores.length.toLocaleString()}건` +
+        (filteredStores.length !== allStores.length ? ` (조건 일치 ${filteredStores.length.toLocaleString()}건)` : "") +
+        (missingCount > 0 ? ` · 미변환 ${missingCount.toLocaleString()}건` : "");
 
       if (autoGeocodeCount > 0 && missingCount > 0 && missingCount <= autoGeocodeCount) {
         runGeocodeBatch(filteredStores);
@@ -595,27 +1047,36 @@
 
     function renderList() {
       const listEl = document.getElementById("storeList");
-      document.getElementById("listCount").textContent = `${filteredStores.length.toLocaleString()}건`;
+      const countLabel = `${filteredStores.length.toLocaleString()}건`;
+      document.getElementById("listCount").textContent = countLabel;
+      document.getElementById("fabListCount").textContent = `(${filteredStores.length.toLocaleString()})`;
 
       if (filteredStores.length === 0) {
-        listEl.innerHTML = `<div style="padding:16px;font-size:13px;color:#6b7280;">조건에 맞는 가맹점이 없습니다.</div>`;
+        listEl.innerHTML = `<div style="padding:20px;font-size:13px;color:#6b7280;text-align:center;">조건에 맞는 가맹점이 없습니다.</div>`;
         return;
       }
 
       const displayItems = filteredStores.slice(0, 500);
       const notice = filteredStores.length > 500
-        ? `<div style="padding:8px 12px;background:#fef3c7;font-size:11px;color:#92400e;">결과가 많아 상위 500건을 목록에 표시 중입니다. 지도에는 좌표가 있는 전체 결과가 표시됩니다.</div>`
+        ? `<div style="padding:8px 14px;background:#fef3c7;font-size:11px;color:#92400e;">상위 500건만 목록에 표시 중입니다. 지역·업종·검색어${userPos ? "·가까운순" : ""}으로 좁혀보세요.</div>`
         : "";
 
       listEl.innerHTML = notice + displayItems.map(s => {
-        const hasCoord = !!getStoreCoord(s);
+        const coord = getStoreCoord(s);
+        const distHtml = (userPos && coord)
+          ? `<span class="store-dist">${formatDistance(calcDistanceMeters(userPos.lat, userPos.lon, coord.lat, coord.lon))}</span>`
+          : "";
+        const regClass = s.region === "목포" ? "region-mp" : "region-nj";
         return `
           <div class="store-item" data-id="${s.id}">
-            <div class="store-name">${escapeHtml(s.name)}</div>
+            <div class="store-top-row">
+              <div class="store-name">${escapeHtml(s.name)}</div>
+              ${distHtml}
+            </div>
             <div class="store-meta">
-              <span class="badge">${escapeHtml(s.region)}</span>
+              <span class="badge ${regClass}">${escapeHtml(s.region)}</span>
               <span class="badge">${escapeHtml(s.category)}</span>
-              ${hasCoord ? '<span class="badge mapped">좌표</span>' : '<span class="badge unmapped">미변환</span>'}
+              ${coord ? "" : '<span class="badge unmapped">미변환</span>'}
             </div>
             <div class="store-addr">${escapeHtml(s.address)}</div>
           </div>
@@ -623,7 +1084,6 @@
       }).join("");
     }
 
-    // 이벤트 위임으로 목록 클릭 처리 (500개 개별 리스너 방지)
     document.getElementById("storeList").addEventListener("click", async (e) => {
       const el = e.target.closest(".store-item");
       if (!el) return;
@@ -638,37 +1098,37 @@
 
       let coord = getStoreCoord(store);
       if (!coord && !hasCacheEntry(store)) {
-        document.getElementById("statusText").textContent = `"${store.name}" 주소 좌표 조회 중...`;
+        document.getElementById("statusText").textContent = `"${store.name}" 좌표 조회 중...`;
         const res = await geocodeStore(store, true);
         coord = res.coord;
         if (coord) addMarkerForStore(store, coord);
       }
 
       if (coord && Number.isFinite(coord.lat) && Number.isFinite(coord.lon)) {
+        if (isMobileView()) closeSheet();
         map.setView([coord.lat, coord.lon], 17);
         const marker = markerByIndex.get(store.id);
-        if (marker) marker.openPopup();
+        if (marker) {
+          marker.setPopupContent(buildPopupHtml(store, coord));
+          marker.openPopup();
+        }
         document.getElementById("statusText").textContent =
           `${store.name} (${store.region} · ${store.category})`;
       } else {
         document.getElementById("statusText").textContent =
-          `"${store.name}"의 좌표를 찾지 못했습니다: ${store.address}`;
+          `"${store.name}"의 좌표를 찾지 못했습니다.`;
       }
     });
 
     function addMarkerForStore(s, coord) {
       if (markerByIndex.has(s.id)) return markerByIndex.get(s.id);
       const marker = L.circleMarker([coord.lat, coord.lon], {
-        radius: 6,
+        radius: isMobileView() ? 7 : 6,
         color: s.region === "목포" ? "#1d4ed8" : "#059669",
         fillColor: s.region === "목포" ? "#3b82f6" : "#10b981",
-        fillOpacity: 0.85,
+        fillOpacity: 0.88,
         weight: 1.5
-      }).bindPopup(`
-        <strong>${escapeHtml(s.name)}</strong><br/>
-        <span style="font-size:12px;color:#4b5563;">${escapeHtml(s.region)} | ${escapeHtml(s.category)}</span><br/>
-        <span style="font-size:12px;">${escapeHtml(s.address)}</span>
-      `);
+      }).bindPopup(() => buildPopupHtml(s, coord), { maxWidth: 280 });
 
       marker.addTo(markerLayer);
       markerByIndex.set(s.id, marker);
@@ -695,22 +1155,82 @@
       return mappedCount;
     }
 
+    // 내 위치 GPS
+    function requestMyLocation() {
+      const gpsBtn = document.getElementById("gpsBtn");
+      if (!navigator.geolocation) {
+        document.getElementById("statusText").textContent = "이 브라우저는 위치 정보(GPS)를 지원하지 않습니다.";
+        return;
+      }
+
+      gpsBtn.classList.add("loading");
+      document.getElementById("statusText").textContent = "현재 위치를 확인하는 중...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.classList.remove("loading");
+          gpsBtn.classList.add("active");
+          userPos = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+
+          if (userLocationLayer) map.removeLayer(userLocationLayer);
+          userLocationLayer = L.layerGroup([
+            L.circle([userPos.lat, userPos.lon], {
+              radius: Math.min(userPos.accuracy || 50, 300),
+              color: "#2563eb",
+              fillColor: "#3b82f6",
+              fillOpacity: 0.14,
+              weight: 1
+            }),
+            L.circleMarker([userPos.lat, userPos.lon], {
+              radius: 8,
+              color: "#ffffff",
+              fillColor: "#2563eb",
+              fillOpacity: 1,
+              weight: 3
+            }).bindPopup("<strong>내 현재 위치</strong>")
+          ]).addTo(map);
+
+          map.setView([userPos.lat, userPos.lon], 15);
+
+          // 가까운 순 정렬 버튼 표시 및 자동 활성화
+          const sortBtn = document.getElementById("sortDistBtn");
+          sortBtn.style.display = "inline-block";
+          sortByDistance = true;
+          sortBtn.classList.add("active-pill");
+
+          applyFilterAndRender(0, false);
+          document.getElementById("statusText").textContent =
+            `내 위치 기준 가까운 순으로 정렬되었습니다 (정확도 약 ${Math.round(userPos.accuracy)}m)`;
+        },
+        (err) => {
+          gpsBtn.classList.remove("loading");
+          let msg = "위치를 가져오지 못했습니다.";
+          if (err.code === 1) msg = "위치 권한이 거부되었습니다. 설정 → Safari → 위치 접근을 허용해 주세요.";
+          else if (err.code === 2) msg = "현재 위치를 확인할 수 없습니다 (HTTPS 환경에서만 GPS 사용 가능).";
+          else if (err.code === 3) msg = "위치 확인 시간이 초과되었습니다. 다시 시도해 주세요.";
+          document.getElementById("statusText").textContent = msg;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      );
+    }
+
     async function runGeocodeBatch(targets) {
       if (isGeocoding) return;
 
-      // 정규화 주소 기준 중복 제거
       const uniqueMap = new Map();
       for (const s of targets) {
         if (hasCacheEntry(s)) continue;
         const key = s.normAddress || s.address;
-        if (key && !uniqueMap.has(key)) {
-          uniqueMap.set(key, s);
-        }
+        if (key && !uniqueMap.has(key)) uniqueMap.set(key, s);
       }
       const uniqueStores = [...uniqueMap.values()];
       if (uniqueStores.length === 0) {
         document.getElementById("statusText").textContent =
-          `모든 선택 항목(${targets.length.toLocaleString()}건)의 좌표가 이미 캐시에 있습니다.`;
+          `선택 항목(${targets.length.toLocaleString()}건)의 좌표가 이미 모두 준비되어 있습니다.`;
         return;
       }
 
@@ -720,7 +1240,6 @@
       document.getElementById("geocodeAllBtn").disabled = true;
       document.getElementById("stopGeocodeBtn").style.display = "inline-block";
 
-      // 정규화 주소 -> 해당 주소를 공유하는 filteredStores 매핑 (증분 마커 추가용)
       const filteredByKey = new Map();
       for (const s of filteredStores) {
         const k = s.normAddress || s.address;
@@ -737,8 +1256,7 @@
 
         if (res.coord) {
           success++;
-          const related = filteredByKey.get(s.normAddress || s.address) || [];
-          for (const item of related) {
+          for (const item of (filteredByKey.get(s.normAddress || s.address) || [])) {
             addMarkerForStore(item, res.coord);
           }
         }
@@ -746,10 +1264,9 @@
         if (done % 10 === 0 || done === uniqueStores.length) {
           saveUserCache();
           document.getElementById("statusText").textContent =
-            `고유 주소 변환 중: ${done} / ${uniqueStores.length}건 (성공 ${success}건)`;
+            `좌표 변환 중: ${done}/${uniqueStores.length}건 (성공 ${success}건)`;
         }
 
-        // Nominatim 폴백 시에만 서버 부하 방지 딜레이 적용
         if (!res.hit) {
           await new Promise(r => setTimeout(r, res.usedNominatim ? 1100 : 120));
         }
@@ -764,7 +1281,7 @@
       const mappedCount = renderCachedMarkers(false);
       renderList();
       document.getElementById("statusText").textContent =
-        `${cancelGeocoding ? "좌표 변환 중지됨" : "좌표 변환 완료"} · 선택 ${filteredStores.length.toLocaleString()}건 중 지도 표시 ${mappedCount.toLocaleString()}건`;
+        `${cancelGeocoding ? "좌표 변환 중지됨" : "좌표 변환 완료"} · 지도 표시 ${mappedCount.toLocaleString()}건`;
     }
 
     function escapeHtml(str) {
@@ -780,7 +1297,7 @@
       storeById = new Map(allStores.map(s => [s.id, s]));
       populateFilters(allStores);
       updateCacheCountText();
-      applyFilterAndRender(30);
+      applyFilterAndRender(30, false);
     }
 
     async function tryLoadJsonCache() {
@@ -792,16 +1309,9 @@
           Object.assign(preloadedCache, data);
           geocodeCache = { ...preloadedCache, ...userCache };
           updateCacheCountText();
-          if (allStores.length > 0) {
-            const mapped = renderCachedMarkers(false);
-            renderList();
-            document.getElementById("statusText").textContent =
-              `전체 ${allStores.length.toLocaleString()}건 중 선택 ${filteredStores.length.toLocaleString()}건 · 지도 표시 ${mapped.toLocaleString()}건`;
-          }
+          if (allStores.length > 0) applyFilterAndRender(0, false);
         }
-      } catch {
-        // file:// 환경에서는 geocode_cache.js 로 이미 로드됨
-      }
+      } catch {}
     }
 
     async function tryLoadDefaultCsv() {
@@ -816,34 +1326,64 @@
       }
       updateCacheCountText();
       document.getElementById("statusText").textContent =
-        `자동 로드 실패(로컬 파일 직접 열기): 상단의 "CSV 선택" 버튼으로 CSV 파일을 선택하세요. 사전 좌표 캐시(${Object.keys(preloadedCache).length.toLocaleString()}건)는 이미 로드되었습니다.`;
+        `우측 상단 ⚙ → "CSV 선택"으로 파일을 불러오세요 (사전 캐시 ${Object.keys(preloadedCache).length.toLocaleString()}건 로드됨).`;
     }
 
-    document.getElementById("regionFilter").addEventListener("change", () => applyFilterAndRender(30));
-    document.getElementById("categoryFilter").addEventListener("change", () => applyFilterAndRender(30));
-    document.getElementById("searchInput").addEventListener("input", () => {
+    // 이벤트 바인딩
+    const searchInputEl = document.getElementById("searchInput");
+    const clearSearchBtn = document.getElementById("clearSearchBtn");
+
+    function updateClearBtn() {
+      clearSearchBtn.classList.toggle("visible", searchInputEl.value.length > 0);
+    }
+
+    searchInputEl.addEventListener("input", () => {
+      updateClearBtn();
       clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = setTimeout(() => applyFilterAndRender(20), 250);
+      searchDebounceTimer = setTimeout(() => applyFilterAndRender(20, true), 250);
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      searchInputEl.value = "";
+      updateClearBtn();
+      applyFilterAndRender(20, true);
+      searchInputEl.focus();
+    });
+
+    document.getElementById("regionFilter").addEventListener("change", () => applyFilterAndRender(30, true));
+    document.getElementById("categoryFilter").addEventListener("change", () => applyFilterAndRender(30, true));
+
+    document.getElementById("sortDistBtn").addEventListener("click", () => {
+      sortByDistance = !sortByDistance;
+      document.getElementById("sortDistBtn").classList.toggle("active-pill", sortByDistance);
+      applyFilterAndRender(0, false);
     });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
       document.getElementById("regionFilter").value = "ALL";
       document.getElementById("categoryFilter").value = "ALL";
-      document.getElementById("searchInput").value = "";
-      applyFilterAndRender(20);
+      searchInputEl.value = "";
+      updateClearBtn();
+      applyFilterAndRender(20, false);
+      map.setView([34.92, 126.56], 11);
     });
 
-    document.getElementById("geocodeFilteredBtn").addEventListener("click", () => {
-      runGeocodeBatch(filteredStores);
+    document.getElementById("toolsToggleBtn").addEventListener("click", () => {
+      const panel = document.getElementById("toolsPanel");
+      const open = panel.classList.toggle("open");
+      document.getElementById("toolsToggleBtn").classList.toggle("active-pill", open);
+      setTimeout(() => map.invalidateSize(), 50);
     });
 
-    document.getElementById("geocodeAllBtn").addEventListener("click", () => {
-      runGeocodeBatch(allStores);
-    });
+    document.getElementById("gpsBtn").addEventListener("click", requestMyLocation);
+    document.getElementById("toggleListBtn").addEventListener("click", openSheet);
+    document.getElementById("closeSheetBtn").addEventListener("click", closeSheet);
+    document.getElementById("sheetHandle").addEventListener("click", closeSheet);
+    document.getElementById("sheetBackdrop").addEventListener("click", closeSheet);
 
-    document.getElementById("stopGeocodeBtn").addEventListener("click", () => {
-      cancelGeocoding = true;
-    });
+    document.getElementById("geocodeFilteredBtn").addEventListener("click", () => runGeocodeBatch(filteredStores));
+    document.getElementById("geocodeAllBtn").addEventListener("click", () => runGeocodeBatch(allStores));
+    document.getElementById("stopGeocodeBtn").addEventListener("click", () => { cancelGeocoding = true; });
 
     document.getElementById("csvFileInput").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
@@ -882,10 +1422,7 @@
             }
           }
           saveUserCache();
-          if (allStores.length > 0) {
-            renderCachedMarkers(false);
-            renderList();
-          }
+          if (allStores.length > 0) applyFilterAndRender(0, false);
           document.getElementById("statusText").textContent = `캐시 ${added.toLocaleString()}건을 불러왔습니다.`;
         } catch {
           document.getElementById("statusText").textContent = "유효한 JSON 캐시 파일이 아닙니다.";
@@ -894,7 +1431,12 @@
       reader.readAsText(file, "utf-8");
     });
 
-    // 초기화: JSON 캐시 보강 + 기본 CSV 자동 로드
+    window.addEventListener("resize", () => {
+      map.invalidateSize();
+      if (!isMobileView()) closeSheet();
+    });
+
+    // 초기화
     updateCacheCountText();
     tryLoadJsonCache().finally(() => tryLoadDefaultCsv());
   </script>
