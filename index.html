@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전남학생교육수당 가맹점 뷰어 (목포·나주)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    header h1 {
+      font-size: 15px;
+      margin: 0 8px 0 0;
+      white-space: nowrap;
+    }
+    select, input[type="text"], button {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #fff;
+    }
+    input[type="text"] {
+      min-width: 190px;
+    }
+    button {
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+      font-weight: 600;
+    }
+    button.secondary {
+      background: #f9fafb;
+      color: #111827;
+      border-color: #d1d5db;
+      font-weight: 500;
+    }
+    button.danger {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      background: #f9fafb;
+      color: #111827;
+    }
+    .status-bar {
+      background: #eff6ff;
+      border-bottom: 1px solid #dbeafe;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #1e3a8a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    #map {
+      flex: 1;
+      height: 100%;
+    }
+    .sidebar {
+      width: 360px;
+      max-width: 45vw;
+      background: #ffffff;
+      border-left: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+    .store-list {
+      overflow-y: auto;
+      flex: 1;
+    }
+    .store-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+    }
+    .store-item:hover {
+      background: #f9fafb;
+    }
+    .store-item.active {
+      background: #eff6ff;
+    }
+    .store-name {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+    .store-meta {
+      font-size: 11px;
+      color: #4b5563;
+      margin-bottom: 2px;
+    }
+    .store-addr {
+      font-size: 12px;
+      color: #374151;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #e5e7eb;
+      color: #1f2937;
+      font-size: 11px;
+      margin-right: 4px;
+    }
+    .badge.mapped {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge.unmapped {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>가맹점 지도 뷰어</h1>
+
+    <select id="regionFilter" title="지역 선택">
+      <option value="ALL">전체 지역</option>
+    </select>
+
+    <select id="categoryFilter" title="업종 선택">
+      <option value="ALL">전체 업종</option>
+    </select>
+
+    <input type="text" id="searchInput" placeholder="상호명 또는 주소 검색..." />
+
+    <button id="resetBtn" class="secondary" type="button">초기화</button>
+    <button id="geocodeFilteredBtn" type="button">미변환 항목 조회</button>
+    <button id="geocodeAllBtn" class="secondary" type="button">전체 미변환 조회</button>
+    <button id="stopGeocodeBtn" class="danger" type="button" style="display:none;">변환 중지</button>
+
+    <label class="file-btn">
+      CSV 선택
+      <input type="file" id="csvFileInput" accept=".csv" style="display:none;" />
+    </label>
+    <button id="exportCacheBtn" class="secondary" type="button" title="현재 좌표 캐시를 JSON 파일로 저장">캐시 저장</button>
+    <label class="file-btn" title="저장된 geocode_cache.json 불러오기">
+      캐시 불러오기
+      <input type="file" id="cacheFileInput" accept=".json" style="display:none;" />
+    </label>
+  </header>
+
+  <div class="status-bar">
+    <span id="statusText">CSV 데이터를 불러오는 중...</span>
+    <span id="cacheText">좌표 캐시: 0건</span>
+  </div>
+
+  <div class="main">
+    <div id="map"></div>
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>가맹점 목록</span>
+        <span id="listCount">0건</span>
+      </div>
+      <div id="storeList" class="store-list"></div>
+    </aside>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- 사전 변환된 좌표 캐시 (file:// 환경에서도 CORS 없이 즉시 로드) -->
+  <script src="geocode_cache.js" onerror="window.PRELOADED_GEOCODE_CACHE = window.PRELOADED_GEOCODE_CACHE || {};"></script>
+  <script>
+    const DEFAULT_CSVS = [
+      "전남학생교육수당_가맹점_통합목록_목포_나주_좌표포함.csv",
+      "전남학생교육수당_가맹점_통합목록_목포_나주.csv"
+    ];
+    const CACHE_KEY = "jn_edu_store_geocode_cache_v2";
+    const LEGACY_CACHE_KEY = "jn_edu_store_geocode_cache_v1";
+
+    const REGION_BOUNDS = {
+      "목포": [34.70, 34.95, 126.25, 126.58],
+      "나주": [34.85, 35.18, 126.50, 126.98],
+      "ALL": [34.65, 35.22, 126.20, 127.02]
+    };
+    const REGION_EXTENT = {
+      "목포": "126.28,34.72,126.55,34.92",
+      "나주": "126.52,34.86,126.96,35.16",
+      "ALL": "126.25,34.70,126.98,35.18"
+    };
+    const REGION_CENTER = {
+      "목포": "126.3922,34.8118",
+      "나주": "126.7166,35.0158",
+      "ALL": "126.56,34.92"
+    };
+
+    let allStores = [];
+    let filteredStores = [];
+    let storeById = new Map();
+
+    // 사전 캐시(메모리 전용) + 사용자 추가 캐시(localStorage 저장) 분리 관리
+    const preloadedCache = (window.PRELOADED_GEOCODE_CACHE && typeof window.PRELOADED_GEOCODE_CACHE === "object")
+      ? { ...window.PRELOADED_GEOCODE_CACHE }
+      : {};
+    const userCache = loadUserCache();
+    let geocodeCache = { ...preloadedCache, ...userCache };
+
+    let isGeocoding = false;
+    let cancelGeocoding = false;
+    let searchDebounceTimer = null;
+
+    // 2,000개 이상 마커 고속 렌더링을 위해 Canvas 렌더러 사용
+    const map = L.map("map", { preferCanvas: true }).setView([34.92, 126.56], 11);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const markerLayer = L.layerGroup().addTo(map);
+    const markerByIndex = new Map();
+
+    // pregeocode.py 와 동일한 건물/지번 단위 주소 정규화
+    function normalizeAddress(addr, region = "") {
+      if (!addr) return "";
+      let a = String(addr)
+        .replace(/\([^)]*\)/g, " ")
+        .replace(/,/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      a = a.replace(/^전남\s+/, "전라남도 ");
+
+      if (region && !/(목포시|나주시|전라남도)/.test(a)) {
+        const city = region.includes("목포") ? "목포시" : (region.includes("나주") ? "나주시" : "");
+        if (city) a = `전라남도 ${city} ${a}`;
+      } else if (/^(목포시|나주시)\s+/.test(a)) {
+        a = `전라남도 ${a}`;
+      }
+
+      a = a.replace(/(\d+)\s*의\s*(\d+)/g, "$1-$2");
+      a = a.replace(/(\d+(?:-\d+)?)\s*번지\b/g, "$1");
+      a = a.replace(/\s+/g, " ").trim();
+
+      // 1) 도로명 + 건물번호
+      let m = a.match(/^(.+?(?:대로|로|길)(?:\s*\d+[가-힣]*번[가-힣]*길)?\s*\d+(?:-\d+)?)(?=\s|$)/);
+      if (m) {
+        return m[1].trim()
+          .replace(/(대로|로|길)(\d+)(?![가-힣]*번)/g, "$1 $2")
+          .replace(/(대로|로|길)\s+(\d+[가-힣]*번[가-힣]*길)/g, "$1$2")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      // 2) 지번 주소
+      m = a.match(/^(.+?(?:읍|면|동|리|가)(?:\s+[가-힣]{2,6}도)?\s+(?:산\s*)?\d+(?:-\d+)?)(?=\s|$)/);
+      if (m) {
+        return m[1].trim().replace(/\s+/g, " ").trim();
+      }
+
+      // 3) 폴백 정제
+      return a
+        .replace(/\s+\d+\s*층.*$/g, "")
+        .replace(/\s+[가-힣A-Za-z0-9-]+(호|관|빌딩|상가|프라자|센터)\b.*$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function isInBounds(lat, lon, region = "") {
+      const key = region.includes("목포") ? "목포" : (region.includes("나주") ? "나주" : "ALL");
+      const [minLat, maxLat, minLon, maxLon] = REGION_BOUNDS[key];
+      return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
+    }
+
+    function loadUserCache() {
+      const merged = {};
+      try {
+        // v1 캐시 마이그레이션
+        const legacy = JSON.parse(localStorage.getItem(LEGACY_CACHE_KEY) || "{}");
+        for (const [addr, val] of Object.entries(legacy)) {
+          if (val && Number.isFinite(val.lat) && Number.isFinite(val.lon)) {
+            const norm = normalizeAddress(addr);
+            if (norm) merged[norm] = val;
+          }
+        }
+      } catch {}
+      try {
+        const current = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
+        Object.assign(merged, current);
+      } catch {}
+      return merged;
+    }
+
+    function saveUserCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(userCache));
+      } catch {
+        // 용량 초과 시 무시
+      }
+      updateCacheCountText();
+    }
+
+    function updateCacheCountText() {
+      let validCount = 0;
+      for (const v of Object.values(geocodeCache)) {
+        if (v && Number.isFinite(v.lat) && Number.isFinite(v.lon)) validCount++;
+      }
+      document.getElementById("cacheText").textContent =
+        `좌표 캐시: ${validCount.toLocaleString()}건 (사전 로드 ${Object.keys(preloadedCache).length.toLocaleString()}건)`;
+    }
+
+    function getStoreCoord(store) {
+      if (Number.isFinite(store.lat) && Number.isFinite(store.lon)) {
+        return { lat: store.lat, lon: store.lon };
+      }
+      const c = geocodeCache[store.normAddress];
+      if (c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) return c;
+      const legacy = geocodeCache[store.address];
+      if (legacy && Number.isFinite(legacy.lat) && Number.isFinite(legacy.lon)) return legacy;
+      return null;
+    }
+
+    function hasCacheEntry(store) {
+      if (Number.isFinite(store.lat) && Number.isFinite(store.lon)) return true;
+      return (store.normAddress in geocodeCache);
+    }
+
+    // 따옴표 포함 CSV 파서 (위도/경도 컬럼 자동 인식)
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cur = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(cur.trim());
+            cur = "";
+          } else if (ch === "\r" && next === "\n") {
+            row.push(cur.trim());
+            rows.push(row);
+            row = [];
+            cur = "";
+            i++;
+          } else if (ch === "\n" || ch === "\r") {
+            row.push(cur.trim());
+            rows.push(row);
+            row = [];
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      if (cur.length > 0 || row.length > 0) {
+        row.push(cur.trim());
+        rows.push(row);
+      }
+
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
+      const idxRegion = headers.indexOf("지역");
+      const idxName = headers.indexOf("상호명");
+      const idxCategory = headers.indexOf("업종");
+      const idxAddress = headers.indexOf("주소");
+      const idxLat = headers.findIndex(h => ["위도", "lat", "latitude", "y"].includes(h.toLowerCase()));
+      const idxLon = headers.findIndex(h => ["경도", "lon", "lng", "longitude", "x"].includes(h.toLowerCase()));
+
+      return rows.slice(1)
+        .filter(r => r.length >= 4 && r[idxName])
+        .map((r, idx) => {
+          const region = r[idxRegion] || "";
+          const address = r[idxAddress] || "";
+          const normAddress = normalizeAddress(address, region);
+          const lat = idxLat >= 0 ? parseFloat(r[idxLat]) : NaN;
+          const lon = idxLon >= 0 ? parseFloat(r[idxLon]) : NaN;
+          const hasCoord = Number.isFinite(lat) && Number.isFinite(lon);
+
+          if (hasCoord && normAddress && !(normAddress in geocodeCache)) {
+            geocodeCache[normAddress] = { lat, lon };
+          }
+
+          return {
+            id: idx,
+            region,
+            name: r[idxName] || "",
+            category: r[idxCategory] || "",
+            address,
+            normAddress,
+            lat: hasCoord ? lat : NaN,
+            lon: hasCoord ? lon : NaN
+          };
+        });
+    }
+
+    function populateFilters(stores) {
+      const regionSelect = document.getElementById("regionFilter");
+      const categorySelect = document.getElementById("categoryFilter");
+
+      const regionCounts = new Map();
+      const categoryCounts = new Map();
+      for (const s of stores) {
+        if (s.region) regionCounts.set(s.region, (regionCounts.get(s.region) || 0) + 1);
+        if (s.category) categoryCounts.set(s.category, (categoryCounts.get(s.category) || 0) + 1);
+      }
+
+      const regions = [...regionCounts.keys()].sort();
+      const categories = [...categoryCounts.keys()].sort();
+
+      regionSelect.innerHTML = `<option value="ALL">전체 지역 (${stores.length.toLocaleString()})</option>` +
+        regions.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)} (${regionCounts.get(r).toLocaleString()})</option>`).join("");
+
+      categorySelect.innerHTML = `<option value="ALL">전체 업종 (${categories.length}개)</option>` +
+        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${categoryCounts.get(c).toLocaleString()})</option>`).join("");
+    }
+
+    async function geocodeArcGIS(query, region) {
+      const key = region.includes("목포") ? "목포" : (region.includes("나주") ? "나주" : "ALL");
+      const params = new URLSearchParams({
+        SingleLine: query,
+        countryCode: "KOR",
+        searchExtent: REGION_EXTENT[key],
+        location: REGION_CENTER[key],
+        f: "json",
+        maxLocations: "3"
+      });
+      const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${params}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      for (const cand of (data.candidates || [])) {
+        if ((cand.score || 0) < 70 || !cand.location) continue;
+        const lat = Number(cand.location.y);
+        const lon = Number(cand.location.x);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && isInBounds(lat, lon, region)) {
+          return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
+        }
+      }
+      return null;
+    }
+
+    async function geocodePhoton(query, region) {
+      const latC = region.includes("목포") ? 34.8118 : (region.includes("나주") ? 35.0158 : 34.92);
+      const lonC = region.includes("목포") ? 126.3922 : (region.includes("나주") ? 126.7166 : 126.56);
+      const params = new URLSearchParams({ q: query, lat: String(latC), lon: String(lonC), limit: "5" });
+      const res = await fetch(`https://photon.komoot.io/api/?${params}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      for (const feat of (data.features || [])) {
+        const coords = feat.geometry?.coordinates;
+        if (!coords || coords.length < 2) continue;
+        const lon = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && isInBounds(lat, lon, region)) {
+          return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
+        }
+      }
+      return null;
+    }
+
+    async function geocodeNominatim(query, region) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&limit=3&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!res.ok) return null;
+      const data = await res.json();
+      for (const item of (Array.isArray(data) ? data : [])) {
+        const lat = parseFloat(item.lat);
+        const lon = parseFloat(item.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && isInBounds(lat, lon, region)) {
+          return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
+        }
+      }
+      return null;
+    }
+
+    async function geocodeStore(store, saveImmediately = true) {
+      const key = store.normAddress || store.address;
+      if (key in geocodeCache) {
+        return { coord: geocodeCache[key], hit: true, usedNominatim: false };
+      }
+
+      // 정규화 주소 우선 조회 -> 도로명/동 폴백 -> 원본 주소
+      const candidates = [store.normAddress];
+      const mRoad = store.normAddress.match(/^(.+?(?:대로|로|길)(?:\d+[가-힣]*번[가-힣]*길)?)\s+\d+/);
+      if (mRoad) candidates.push(mRoad[1]);
+      if (store.address && store.address !== store.normAddress) candidates.push(store.address);
+      const uniqueCands = [...new Set(candidates.filter(Boolean))];
+
+      let coord = null;
+      let usedNominatim = false;
+
+      // 1차: ArcGIS (한국 도로명·지번 정확도 높음) -> 2차: Nominatim 폴백
+      for (const q of uniqueCands) {
+        try {
+          coord = await geocodeArcGIS(q, store.region);
+          if (coord) break;
+        } catch {}
+      }
+
+      if (!coord) {
+        usedNominatim = true;
+        for (const q of uniqueCands) {
+          try {
+            coord = await geocodeNominatim(q, store.region);
+            if (coord) break;
+          } catch {}
+        }
+      }
+
+      geocodeCache[key] = coord;
+      userCache[key] = coord;
+      if (saveImmediately) saveUserCache();
+      return { coord, hit: false, usedNominatim };
+    }
+
+    function applyFilterAndRender(autoGeocodeCount = 150) {
+      const region = document.getElementById("regionFilter").value;
+      const category = document.getElementById("categoryFilter").value;
+      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      filteredStores = allStores.filter(s => {
+        if (region !== "ALL" && s.region !== region) return false;
+        if (category !== "ALL" && s.category !== category) return false;
+        if (keyword) {
+          const hay = `${s.name} ${s.address} ${s.category} ${s.region}`.toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        return true;
+      });
+
+      const mappedCount = renderCachedMarkers(true);
+      renderList();
+
+      const missingCount = filteredStores.filter(s => !hasCacheEntry(s)).length;
+      document.getElementById("statusText").textContent =
+        `전체 ${allStores.length.toLocaleString()}건 중 선택 ${filteredStores.length.toLocaleString()}건 · 지도 표시 ${mappedCount.toLocaleString()}건` +
+        (missingCount > 0 ? ` (미변환 ${missingCount.toLocaleString()}건)` : "");
+
+      if (autoGeocodeCount > 0 && missingCount > 0 && missingCount <= autoGeocodeCount) {
+        runGeocodeBatch(filteredStores);
+      }
+    }
+
+    function renderList() {
+      const listEl = document.getElementById("storeList");
+      document.getElementById("listCount").textContent = `${filteredStores.length.toLocaleString()}건`;
+
+      if (filteredStores.length === 0) {
+        listEl.innerHTML = `<div style="padding:16px;font-size:13px;color:#6b7280;">조건에 맞는 가맹점이 없습니다.</div>`;
+        return;
+      }
+
+      const displayItems = filteredStores.slice(0, 500);
+      const notice = filteredStores.length > 500
+        ? `<div style="padding:8px 12px;background:#fef3c7;font-size:11px;color:#92400e;">결과가 많아 상위 500건을 목록에 표시 중입니다. 지도에는 좌표가 있는 전체 결과가 표시됩니다.</div>`
+        : "";
+
+      listEl.innerHTML = notice + displayItems.map(s => {
+        const hasCoord = !!getStoreCoord(s);
+        return `
+          <div class="store-item" data-id="${s.id}">
+            <div class="store-name">${escapeHtml(s.name)}</div>
+            <div class="store-meta">
+              <span class="badge">${escapeHtml(s.region)}</span>
+              <span class="badge">${escapeHtml(s.category)}</span>
+              ${hasCoord ? '<span class="badge mapped">좌표</span>' : '<span class="badge unmapped">미변환</span>'}
+            </div>
+            <div class="store-addr">${escapeHtml(s.address)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 이벤트 위임으로 목록 클릭 처리 (500개 개별 리스너 방지)
+    document.getElementById("storeList").addEventListener("click", async (e) => {
+      const el = e.target.closest(".store-item");
+      if (!el) return;
+
+      const id = Number(el.dataset.id);
+      const store = storeById.get(id);
+      if (!store) return;
+
+      const listEl = document.getElementById("storeList");
+      listEl.querySelectorAll(".store-item.active").forEach(x => x.classList.remove("active"));
+      el.classList.add("active");
+
+      let coord = getStoreCoord(store);
+      if (!coord && !hasCacheEntry(store)) {
+        document.getElementById("statusText").textContent = `"${store.name}" 주소 좌표 조회 중...`;
+        const res = await geocodeStore(store, true);
+        coord = res.coord;
+        if (coord) addMarkerForStore(store, coord);
+      }
+
+      if (coord && Number.isFinite(coord.lat) && Number.isFinite(coord.lon)) {
+        map.setView([coord.lat, coord.lon], 17);
+        const marker = markerByIndex.get(store.id);
+        if (marker) marker.openPopup();
+        document.getElementById("statusText").textContent =
+          `${store.name} (${store.region} · ${store.category})`;
+      } else {
+        document.getElementById("statusText").textContent =
+          `"${store.name}"의 좌표를 찾지 못했습니다: ${store.address}`;
+      }
+    });
+
+    function addMarkerForStore(s, coord) {
+      if (markerByIndex.has(s.id)) return markerByIndex.get(s.id);
+      const marker = L.circleMarker([coord.lat, coord.lon], {
+        radius: 6,
+        color: s.region === "목포" ? "#1d4ed8" : "#059669",
+        fillColor: s.region === "목포" ? "#3b82f6" : "#10b981",
+        fillOpacity: 0.85,
+        weight: 1.5
+      }).bindPopup(`
+        <strong>${escapeHtml(s.name)}</strong><br/>
+        <span style="font-size:12px;color:#4b5563;">${escapeHtml(s.region)} | ${escapeHtml(s.category)}</span><br/>
+        <span style="font-size:12px;">${escapeHtml(s.address)}</span>
+      `);
+
+      marker.addTo(markerLayer);
+      markerByIndex.set(s.id, marker);
+      return marker;
+    }
+
+    function renderCachedMarkers(shouldFitBounds = false) {
+      markerLayer.clearLayers();
+      markerByIndex.clear();
+
+      const bounds = [];
+      let mappedCount = 0;
+      for (const s of filteredStores) {
+        const coord = getStoreCoord(s);
+        if (!coord) continue;
+        addMarkerForStore(s, coord);
+        bounds.push([coord.lat, coord.lon]);
+        mappedCount++;
+      }
+
+      if (shouldFitBounds && bounds.length > 0 && bounds.length <= 500) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+      }
+      return mappedCount;
+    }
+
+    async function runGeocodeBatch(targets) {
+      if (isGeocoding) return;
+
+      // 정규화 주소 기준 중복 제거
+      const uniqueMap = new Map();
+      for (const s of targets) {
+        if (hasCacheEntry(s)) continue;
+        const key = s.normAddress || s.address;
+        if (key && !uniqueMap.has(key)) {
+          uniqueMap.set(key, s);
+        }
+      }
+      const uniqueStores = [...uniqueMap.values()];
+      if (uniqueStores.length === 0) {
+        document.getElementById("statusText").textContent =
+          `모든 선택 항목(${targets.length.toLocaleString()}건)의 좌표가 이미 캐시에 있습니다.`;
+        return;
+      }
+
+      isGeocoding = true;
+      cancelGeocoding = false;
+      document.getElementById("geocodeFilteredBtn").disabled = true;
+      document.getElementById("geocodeAllBtn").disabled = true;
+      document.getElementById("stopGeocodeBtn").style.display = "inline-block";
+
+      // 정규화 주소 -> 해당 주소를 공유하는 filteredStores 매핑 (증분 마커 추가용)
+      const filteredByKey = new Map();
+      for (const s of filteredStores) {
+        const k = s.normAddress || s.address;
+        if (!filteredByKey.has(k)) filteredByKey.set(k, []);
+        filteredByKey.get(k).push(s);
+      }
+
+      let done = 0;
+      let success = 0;
+      for (const s of uniqueStores) {
+        if (cancelGeocoding) break;
+        const res = await geocodeStore(s, false);
+        done++;
+
+        if (res.coord) {
+          success++;
+          const related = filteredByKey.get(s.normAddress || s.address) || [];
+          for (const item of related) {
+            addMarkerForStore(item, res.coord);
+          }
+        }
+
+        if (done % 10 === 0 || done === uniqueStores.length) {
+          saveUserCache();
+          document.getElementById("statusText").textContent =
+            `고유 주소 변환 중: ${done} / ${uniqueStores.length}건 (성공 ${success}건)`;
+        }
+
+        // Nominatim 폴백 시에만 서버 부하 방지 딜레이 적용
+        if (!res.hit) {
+          await new Promise(r => setTimeout(r, res.usedNominatim ? 1100 : 120));
+        }
+      }
+
+      saveUserCache();
+      isGeocoding = false;
+      document.getElementById("geocodeFilteredBtn").disabled = false;
+      document.getElementById("geocodeAllBtn").disabled = false;
+      document.getElementById("stopGeocodeBtn").style.display = "none";
+
+      const mappedCount = renderCachedMarkers(false);
+      renderList();
+      document.getElementById("statusText").textContent =
+        `${cancelGeocoding ? "좌표 변환 중지됨" : "좌표 변환 완료"} · 선택 ${filteredStores.length.toLocaleString()}건 중 지도 표시 ${mappedCount.toLocaleString()}건`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function loadCsvText(csvText) {
+      allStores = parseCSV(csvText);
+      storeById = new Map(allStores.map(s => [s.id, s]));
+      populateFilters(allStores);
+      updateCacheCountText();
+      applyFilterAndRender(30);
+    }
+
+    async function tryLoadJsonCache() {
+      try {
+        const res = await fetch("geocode_cache.json");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          Object.assign(preloadedCache, data);
+          geocodeCache = { ...preloadedCache, ...userCache };
+          updateCacheCountText();
+          if (allStores.length > 0) {
+            const mapped = renderCachedMarkers(false);
+            renderList();
+            document.getElementById("statusText").textContent =
+              `전체 ${allStores.length.toLocaleString()}건 중 선택 ${filteredStores.length.toLocaleString()}건 · 지도 표시 ${mapped.toLocaleString()}건`;
+          }
+        }
+      } catch {
+        // file:// 환경에서는 geocode_cache.js 로 이미 로드됨
+      }
+    }
+
+    async function tryLoadDefaultCsv() {
+      for (const filename of DEFAULT_CSVS) {
+        try {
+          const res = await fetch(encodeURI(filename));
+          if (!res.ok) continue;
+          const text = await res.text();
+          loadCsvText(text);
+          return;
+        } catch {}
+      }
+      updateCacheCountText();
+      document.getElementById("statusText").textContent =
+        `자동 로드 실패(로컬 파일 직접 열기): 상단의 "CSV 선택" 버튼으로 CSV 파일을 선택하세요. 사전 좌표 캐시(${Object.keys(preloadedCache).length.toLocaleString()}건)는 이미 로드되었습니다.`;
+    }
+
+    document.getElementById("regionFilter").addEventListener("change", () => applyFilterAndRender(30));
+    document.getElementById("categoryFilter").addEventListener("change", () => applyFilterAndRender(30));
+    document.getElementById("searchInput").addEventListener("input", () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => applyFilterAndRender(20), 250);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("regionFilter").value = "ALL";
+      document.getElementById("categoryFilter").value = "ALL";
+      document.getElementById("searchInput").value = "";
+      applyFilterAndRender(20);
+    });
+
+    document.getElementById("geocodeFilteredBtn").addEventListener("click", () => {
+      runGeocodeBatch(filteredStores);
+    });
+
+    document.getElementById("geocodeAllBtn").addEventListener("click", () => {
+      runGeocodeBatch(allStores);
+    });
+
+    document.getElementById("stopGeocodeBtn").addEventListener("click", () => {
+      cancelGeocoding = true;
+    });
+
+    document.getElementById("csvFileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadCsvText(String(reader.result || ""));
+      reader.readAsText(file, "utf-8");
+    });
+
+    document.getElementById("exportCacheBtn").addEventListener("click", () => {
+      const valid = {};
+      for (const [k, v] of Object.entries(geocodeCache)) {
+        if (v && Number.isFinite(v.lat) && Number.isFinite(v.lon)) valid[k] = v;
+      }
+      const blob = new Blob([JSON.stringify(valid)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "geocode_cache.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById("cacheFileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(String(reader.result || "{}"));
+          let added = 0;
+          for (const [k, v] of Object.entries(imported)) {
+            if (v && Number.isFinite(v.lat) && Number.isFinite(v.lon)) {
+              geocodeCache[k] = v;
+              userCache[k] = v;
+              added++;
+            }
+          }
+          saveUserCache();
+          if (allStores.length > 0) {
+            renderCachedMarkers(false);
+            renderList();
+          }
+          document.getElementById("statusText").textContent = `캐시 ${added.toLocaleString()}건을 불러왔습니다.`;
+        } catch {
+          document.getElementById("statusText").textContent = "유효한 JSON 캐시 파일이 아닙니다.";
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    // 초기화: JSON 캐시 보강 + 기본 CSV 자동 로드
+    updateCacheCountText();
+    tryLoadJsonCache().finally(() => tryLoadDefaultCsv());
+  </script>
+</body>
+</html>
